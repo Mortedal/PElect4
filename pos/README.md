@@ -84,3 +84,13 @@ If you forget the owner PIN and there is no other owner, open MongoDB Atlas, del
 - `refunds`: money paid back, with photo and reason.
 - `cashmovements`: cash in and cash out.
 - `photos`: product, payment-proof and refund photos.
+
+## Troubleshooting
+
+**`querySrv ECONNREFUSED` or `querySrv ETIMEOUT` when starting.** Your computer's DNS (usually the home router) refuses the lookup that `mongodb+srv://` addresses need. The app retries automatically with public DNS (8.8.8.8 and 1.1.1.1). If it still fails:
+- Your network may block outside DNS. In MongoDB Atlas, click *Connect → Drivers*, pick an **older Node.js driver version** (e.g. "2.2.12 or later"), and copy that connection string. It starts with `mongodb://` and lists three servers, so it doesn't need the special lookup. Put it in `MONGODB_URI`.
+- Or change your computer's DNS to 8.8.8.8 / 1.1.1.1 in your network settings.
+
+**`Server selection timed out` / `Could not connect to any servers`.** Atlas is blocking your IP address. In Atlas, go to *Network Access → Add IP Address* and add your current IP (or `0.0.0.0/0` while testing).
+
+**`bad auth : authentication failed`.** The username or password in `MONGODB_URI` is wrong. If the password has special characters like `@`, `:`, `/` or `#`, change the password in Atlas *Database Access* to letters and numbers only, or URL-encode it.

@@ -1,5 +1,6 @@
 require('dotenv').config();
 
+const dns = require('dns');
 const path = require('path');
 const express = require('express');
 const mongoose = require('mongoose');
@@ -45,8 +46,29 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Something went wrong on the server.' });
 });
 
+// Public DNS servers used when the computer's own DNS (often the home router)
+// refuses the SRV lookups that "mongodb+srv://" connection strings need.
+// Override with DNS_SERVERS=1.2.3.4,5.6.7.8 in .env.
+const FALLBACK_DNS = (process.env.DNS_SERVERS || '8.8.8.8,1.1.1.1')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+async function connectDb() {
+  if (process.env.DNS_SERVERS) dns.setServers(FALLBACK_DNS);
+  try {
+    await mongoose.connect(MONGODB_URI);
+  } catch (err) {
+    const srvLookupFailed = /querySrv|queryTxt/.test(err.message) && MONGODB_URI.startsWith('mongodb+srv://');
+    if (!srvLookupFailed || process.env.DNS_SERVERS) throw err;
+    console.warn(`DNS lookup for MongoDB failed (${err.message}). Retrying with public DNS ${FALLBACK_DNS.join(', ')}...`);
+    dns.setServers(FALLBACK_DNS);
+    await mongoose.connect(MONGODB_URI);
+  }
+}
+
 async function start() {
-  await mongoose.connect(MONGODB_URI);
+  await connectDb();
   console.log('Connected to MongoDB');
   app.listen(PORT, () => console.log(`POS running at http://localhost:${PORT} (timezone ${TIMEZONE})`));
 }
